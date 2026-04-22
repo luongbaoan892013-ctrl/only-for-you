@@ -1,0 +1,268 @@
+<!DOCTYPE HTML>
+<HTML>
+<HEAD>
+  <TITLE>For you - Bảo An send to Hân</TITLE>
+  <META charset="UTF-8">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&family=Dancing+Script:wght@700&family=Pacifico&family=JetBrains+Mono&display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; background: #000; overflow: hidden; height: 100vh; display: flex; justify-content: center; align-items: center; font-family: 'Montserrat', sans-serif; color: #fff; }
+    canvas { position: absolute; width: 100%; height: 100%; z-index: 1; opacity: 0; transition: opacity 2s; }
+    
+    /* GIAO DIỆN CHAT */
+    #chat-scene { position: absolute; z-index: 25; width: 320px; text-align: left; transition: opacity 0.5s; }
+    .msg { 
+      background: #222; padding: 12px 18px; border-radius: 18px; margin: 10px 0; 
+      font-size: 0.9rem; line-height: 1.4; opacity: 0; transform: translateX(-20px);
+      transition: all 0.5s ease; border: 1px solid #333; box-shadow: 5px 5px 15px rgba(0,0,0,0.5);
+    }
+    .msg.show { opacity: 1; transform: translateX(0); }
+    .typing { font-size: 0.75rem; color: #ea80b0; margin-left: 10px; display: none; font-style: italic; }
+
+    /* PHONG BÌ THƯ */
+    #unlock-scene { position: absolute; z-index: 30; display: none; text-align: center; }
+    .envelope { font-size: 6rem; cursor: pointer; transition: 0.4s; filter: drop-shadow(0 0 15px rgba(234, 128, 176, 0.4)); }
+    .envelope:hover { transform: scale(1.1); filter: drop-shadow(0 0 25px #ea80b0); }
+    #unlock-hint { font-size: 1rem; margin-top: 15px; color: #ea80b0; font-family: 'Dancing Script'; font-size: 1.4rem; }
+
+    /* LOADING */
+    #loading-scene { position: absolute; z-index: 35; display: none; text-align: center; }
+    .loading-bar { width: 250px; height: 4px; background: #333; margin: 20px auto; border-radius: 10px; overflow: hidden; }
+    .progress { width: 0%; height: 100%; background: #ea80b0; transition: width 0.3s; box-shadow: 0 0 10px #ea80b0; }
+
+    /* LYRIC CHÍNH */
+    #scene2 { position: absolute; width: 100%; height: 100%; display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 2; }
+    .lyric-line { 
+      opacity: 0; transform: translateY(30px); transition: all 0.8s ease; 
+      text-align: center; width: 90%; position: absolute;
+      font-size: 2.5rem; color: #00ffff; text-transform: uppercase;
+      text-shadow: 0 0 15px #00ffff; 
+    }
+    .active { opacity: 1 !important; transform: translateY(0) !important; }
+    .past { opacity: 0 !important; transform: translateY(-40px) !important; filter: blur(12px); }
+
+    /* ĐOẠN KẾT TYPEWRITER */
+    #final-msg { 
+        position: absolute; z-index: 40; display: none; text-align: center; 
+        font-family: 'Pacifico'; font-size: 2.2rem; color: #ffb6c1; 
+        text-shadow: 0 0 20px #ffb6c1; line-height: 1.6; max-width: 80%;
+    }
+    #the-end { 
+        display: none; font-size: 5rem; font-family: 'Montserrat'; font-weight: 900; 
+        color: #fff; text-shadow: 0 0 30px #ea80b0; margin-top: 20px;
+        animation: zoomIn 2s forwards;
+    }
+    @keyframes zoomIn { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: scale(1); } }
+    #cursor { display: inline-block; width: 3px; height: 30px; background: #ffb6c1; margin-left: 5px; animation: blink 0.8s infinite; vertical-align: middle; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    #replay-btn { 
+        display: none; cursor: pointer; font-size: 1rem; color: #aaa; 
+        margin-top: 30px; font-family: 'Montserrat'; letter-spacing: 2px;
+        transition: 0.3s;
+    }
+    #replay-btn:hover { color: #ea80b0; transform: scale(1.1); }
+
+    .heart-fall { position: absolute; color: #ea80b0; font-size: 22px; z-index: 5; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(100vh) rotate(360deg); opacity: 0; } }
+  </style>
+</HEAD>
+<BODY>
+
+  <audio id="msgSound" src="nhac.mp3"></audio> <audio id="bgMusic" src="nhac2.mp3"></audio> <div id="chat-scene">
+    <div class="msg" id="m1">Hân ơi! Đang làm gì đó?</div>
+    <div class="msg" id="m2">An mới làm xong cái này hay lắm...</div>
+    <div class="msg" id="m3">Mất cả buổi tối của An luôn đấy, Hân xem nhé? 😉</div>
+    <div class="typing" id="type-status">An đang soạn tin nhắn...</div>
+  </div>
+
+  <div id="unlock-scene">
+    <div class="envelope" onclick="startLoading()">📩</div>
+    <div id="unlock-hint">Chạm vào phong bì để mở quà</div>
+  </div>
+
+  <div id="loading-scene">
+    <p style="font-size: 0.9rem; letter-spacing: 2px;">ĐANG GIẢI MÃ DỮ LIỆU...</p>
+    <div class="loading-bar"><div class="progress" id="pro"></div></div>
+    <div id="status-text" style="font-size: 0.7rem; color: #ea80b0; font-family: 'JetBrains Mono';"></div>
+  </div>
+
+  <canvas id="pinkboard"></canvas>
+
+  <div id="scene2">
+    <div class="lyric-line" id="l1">Sài Gòn ngày cuối hạ</div>
+    <div class="lyric-line" id="l2">Em cô gái tóc ngắn ngang vai</div>
+    <div class="lyric-line" id="l3">Nụ cười em tỏa nắng</div>
+    <div class="lyric-line" id="l4">Và ánh mắt đẹp như sương mai</div>
+    <div class="lyric-line" id="l5">Dáng hiền trông nhỏ bé</div>
+    <div class="lyric-line" id="l6">Em cao một mét năm hai</div>
+    <div class="lyric-line" id="l7">Anh thấy em vẫn hay cười</div>
+    <div class="lyric-line" id="l8" style="font-family: 'Pacifico'; text-transform: none;">Và hình như em chưa thương ai...</div>
+    <div class="lyric-line" id="l11" style="font-family: 'Dancing Script'; text-transform: none; color: #ffeb3b;">Còn anh là chàng hoàng tử</div>
+    <div class="lyric-line" id="l12" style="font-family: 'Dancing Script'; text-transform: none; color: #ffeb3b;">Luôn miệt mài với những câu ca</div>
+    <div class="lyric-line" id="l9" style="color: #fff;">Chẳng biết nói gì cả</div>
+    <div class="lyric-line" id="l10" style="color: #ffb6c1; font-size: 3.5rem; text-shadow: 0 0 40px #ffb6c1;">Em ơi anh thích em rồi mà ❤️</div>
+  </div>
+
+  <div id="final-msg">
+    <div id="text-container"><span id="text-target"></span><span id="cursor"></span></div>
+    <div id="the-end">THE END</div>
+    <div id="replay-btn" onclick="location.reload()">[ XEM LẠI ]</div>
+  </div>
+
+  <script>
+    const endMusic = document.getElementById('msgSound');
+
+    window.onload = () => {
+      setTimeout(() => { showMsg('m1'); }, 1000);
+      setTimeout(() => { document.getElementById('type-status').style.display = 'block'; }, 2000);
+      setTimeout(() => { 
+        document.getElementById('type-status').style.display = 'none'; 
+        showMsg('m2'); 
+      }, 4000);
+      setTimeout(() => { document.getElementById('type-status').style.display = 'block'; }, 5000);
+      setTimeout(() => { 
+        document.getElementById('type-status').style.display = 'none'; 
+        showMsg('m3'); 
+      }, 7000);
+      setTimeout(showUnlock, 8500);
+    };
+
+    function showMsg(id) { document.getElementById(id).classList.add('show'); }
+
+    function showUnlock() {
+      document.getElementById('chat-scene').style.opacity = '0';
+      setTimeout(() => {
+        document.getElementById('chat-scene').style.display = 'none';
+        document.getElementById('unlock-scene').style.display = 'block';
+      }, 500);
+    }
+
+    function startLoading() {
+      document.getElementById('unlock-scene').style.display = 'none';
+      document.getElementById('loading-scene').style.display = 'block';
+      let p = 0;
+      const status = ["Checking assets...", "Verifying recipient: HAN", "Syncing heartbeats...", "Finalizing..."];
+      let inter = setInterval(() => {
+        p += 2;
+        document.getElementById('pro').style.width = p + '%';
+        document.getElementById('status-text').innerText = status[Math.floor(p/30)] || "Done!";
+        if(p >= 100) { clearInterval(inter); startMainScene(); }
+      }, 60);
+    }
+
+    function startMainScene() {
+      document.getElementById('loading-scene').style.display = 'none';
+      const scene2 = document.getElementById('scene2');
+      const music = document.getElementById('bgMusic');
+      const canvas = document.getElementById('pinkboard');
+      scene2.style.display = 'flex';
+      canvas.style.opacity = '0.75';
+      music.play();
+
+      music.ontimeupdate = () => {
+        const t = music.currentTime;
+        if(t > 0.5 && t < 2.5) showLine('l1');
+        if(t > 2.7 && t < 4.5) showLine('l2', 'l1');
+        if(t > 4.7 && t < 6.2) showLine('l3', 'l2');
+        if(t > 6.4 && t < 8.2) showLine('l4', 'l3');
+        if(t > 8.4 && t < 10.2) showLine('l5', 'l4');
+        if(t > 10.4 && t < 12.2) showLine('l6', 'l5');
+        if(t > 12.4 && t < 14.2) showLine('l7', 'l6');
+        if(t > 14.4 && t < 16.2) showLine('l8', 'l7');
+        if(t > 16.4 && t < 18.2) showLine('l11', 'l8'); 
+        if(t > 18.4 && t < 20.2) showLine('l12', 'l11'); 
+        if(t > 20.4 && t < 22.2) showLine('l9', 'l12');
+        if(t > 22.4) { showLine('l10', 'l9'); createHeartRain(); }
+      };
+
+      music.onended = () => {
+        scene2.style.opacity = '0';
+        setTimeout(() => {
+          scene2.style.display = 'none';
+          const finalMsg = document.getElementById('final-msg');
+          finalMsg.style.display = 'block';
+          
+          // NHẠC KẾT BẮT ĐẦU Ở ĐÂY
+          endMusic.play();
+
+          const content = "Mong là nụ cười của Hân luôn rực rỡ như thế! ✨";
+          let index = 0;
+          function typeWriter() {
+            if (index < content.length) {
+              document.getElementById("text-target").innerHTML += content.charAt(index);
+              index++;
+              setTimeout(typeWriter, 100);
+            } else {
+              document.getElementById('cursor').style.display = 'none';
+              // HIỆN CHỮ THE END
+              setTimeout(() => { 
+                document.getElementById('the-end').style.display = 'block';
+                document.getElementById('replay-btn').style.display = 'block';
+              }, 1000);
+            }
+          }
+          typeWriter();
+        }, 1000);
+      };
+    }
+
+    function showLine(id, prevId = null) {
+      if (prevId) {
+        const prev = document.getElementById(prevId);
+        prev.classList.remove('active');
+        prev.classList.add('past');
+      }
+      document.getElementById(id).classList.add('active');
+    }
+
+    function createHeartRain() {
+      setInterval(() => {
+        const heart = document.createElement('div');
+        heart.classList.add('heart-fall');
+        heart.innerHTML = '❤️';
+        heart.style.left = Math.random() * 100 + 'vw';
+        heart.style.animationDuration = Math.random() * 2 + 2 + 's';
+        document.body.appendChild(heart);
+        setTimeout(() => heart.remove(), 4000);
+      }, 150);
+    }
+
+    /* --- GIỮ NGUYÊN PINKBOARD CORE CỦA AN --- */
+    var settings = { particles: { length: 500, duration: 2, velocity: 100, effect: -0.75, size: 30 } };
+    (function(){var b=0;var c=["ms","moz","webkit","o"];for(var a=0;a<c.length&&!window.requestAnimationFrame;++a){window.requestAnimationFrame=window[c[a]+"RequestAnimationFrame"];window.cancelAnimationFrame=window[c[a]+"CancelAnimationFrame"]||window[c[a]+"CancelRequestAnimationFrame"]}if(!window.requestAnimationFrame){window.requestAnimationFrame=function(h,e){var d=new Date().getTime();var f=Math.max(0,16-(d-b));var g=window.setTimeout(function(){h(d+f)},f);b=d+f;return g}}if(!window.cancelAnimationFrame){window.cancelAnimationFrame=function(d){clearTimeout(d)}}}());
+    var Point = (function() { function Point(x, y) { this.x = x || 0; this.y = y || 0; } Point.prototype.clone = function() { return new Point(this.x, this.y); }; Point.prototype.length = function(l) { if (typeof l == 'undefined') return Math.sqrt(this.x * this.x + this.y * this.y); this.normalize(); this.x /= l; this.y /= l; return this; }; Point.prototype.normalize = function() { var l = this.length(); this.x /= l; this.y /= l; return this; }; return Point; })();
+    var Particle = (function() { function Particle() { this.position = new Point(); this.velocity = new Point(); this.acceleration = new Point(); this.age = 0; } Particle.prototype.initialize = function(x, y, dx, dy) { this.position.x = x; this.position.y = y; this.velocity.x = dx; this.velocity.y = dy; this.acceleration.x = dx * settings.particles.effect; this.acceleration.y = dy * settings.particles.effect; this.age = 0; }; Particle.prototype.update = function(deltaTime) { this.position.x += this.velocity.x * deltaTime; this.position.y += this.velocity.y * deltaTime; this.velocity.x += this.acceleration.x * deltaTime; this.velocity.y += this.acceleration.y * deltaTime; this.age += deltaTime; }; Particle.prototype.draw = function(context, image) { function ease(t) { return (--t) * t * t + 1; } var size = image.width * ease(this.age / settings.particles.duration); context.globalAlpha = 1 - this.age / settings.particles.duration; context.drawImage(image, this.position.x - size / 2, this.position.y - size / 2, size, size); }; return Particle; })();
+    var ParticlePool = (function() { var particles, firstActive = 0, firstFree = 0, duration = settings.particles.duration; function ParticlePool(length) { particles = new Array(length); for (var i = 0; i < particles.length; i++) particles[i] = new Particle(); } ParticlePool.prototype.add = function(x, y, dx, dy) { particles[firstFree].initialize(x, y, dx, dy); firstFree++; if (firstFree == particles.length) firstFree = 0; if (firstActive == firstFree) firstActive++; if (firstActive == particles.length) firstActive = 0; }; ParticlePool.prototype.update = function(deltaTime) { var i; if (firstActive < firstFree) { for (i = firstActive; i < firstFree; i++) particles[i].update(deltaTime); } else if (firstFree < firstActive) { for (i = firstActive; i < particles.length; i++) particles[i].update(deltaTime); for (i = 0; i < firstFree; i++) particles[i].update(deltaTime); } while (particles[firstActive].age >= duration && firstActive != firstFree) { firstActive++; if (firstActive == particles.length) firstActive = 0; } }; ParticlePool.prototype.draw = function(context, image) { if (firstActive < firstFree) { for (i = firstActive; i < firstFree; i++) particles[i].draw(context, image); } else if (firstFree < firstActive) { for (i = firstActive; i < particles.length; i++) particles[i].draw(context, image); for (i = 0; i < firstFree; i++) particles[i].draw(context, image); } }; return ParticlePool; })();
+    (function(canvas) {
+      var context = canvas.getContext('2d'), particles = new ParticlePool(settings.particles.length), particleRate = settings.particles.length / settings.particles.duration, time;
+      function pointOnHeart(t) { return new Point( 160 * Math.pow(Math.sin(t), 3), 130 * Math.cos(t) - 50 * Math.cos(2 * t) - 20 * Math.cos(3 * t) - 10 * Math.cos(4 * t) + 25 ); }
+      var image = (function() {
+        var canvas = document.createElement('canvas'), context = canvas.getContext('2d');
+        canvas.width = settings.particles.size; canvas.height = settings.particles.size;
+        function to(t) { var point = pointOnHeart(t); point.x = settings.particles.size / 2 + point.x * settings.particles.size / 350; point.y = settings.particles.size / 2 - point.y * settings.particles.size / 350; return point; }
+        context.beginPath(); var t = -Math.PI; var point = to(t); context.moveTo(point.x, point.y);
+        while (t < Math.PI) { t += 0.01; point = to(t); context.lineTo(point.x, point.y); }
+        context.closePath(); context.fillStyle = '#ea80b0'; context.fill();
+        var image = new Image(); image.src = canvas.toDataURL(); return image;
+      })();
+      function render() {
+        requestAnimationFrame(render);
+        var newTime = new Date().getTime() / 1000, deltaTime = newTime - (time || newTime);
+        time = newTime;
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        var amount = particleRate * deltaTime;
+        for (var i = 0; i < amount; i++) {
+          var pos = pointOnHeart(Math.PI - 2 * Math.PI * Math.random());
+          var dir = pos.clone().length(settings.particles.velocity);
+          particles.add(canvas.width / 2 + pos.x, canvas.height / 2 - pos.y, dir.x, -dir.y);
+        }
+        particles.update(deltaTime);
+        particles.draw(context, image);
+      }
+      function onResize() { canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight; }
+      window.onresize = onResize;
+      setTimeout(function() { onResize(); render(); }, 10);
+    })(document.getElementById('pinkboard'));
+  </script>
+</BODY>
+</HTML>
